@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExamPrep Pro — Timed Online Practice Exam Portal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="font-md">
+  <!-- Top App Bar -->
+  <header class="topbar no-print">
+    <div class="brand" id="brandHomeBtn" title="Return to Dashboard">
+      <span class="brand-logo">EP</span>
+      <div>
+        <h1>ExamPrep Pro</h1>
+        <p class="brand-sub">Timed Practice &amp; Entrance Exam Simulator</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="font-controls" role="group" aria-label="Text Size">
+        <button class="icon-btn" data-font="sm" title="Small text">A-</button>
+        <button class="icon-btn active" data-font="md" title="Medium text">A</button>
+        <button class="icon-btn" data-font="lg" title="Large text">A+</button>
+      </div>
+      <button class="icon-btn" id="themeToggleBtn" title="Toggle Dark/Light Theme">🌙</button>
+      <button class="btn btn-outline btn-sm" id="openBankManagerBtn">Manage Bank</button>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- ==================== DASHBOARD VIEW ==================== -->
+  <main id="dashboardView" class="container">
+    <!-- Resume Unfinished Exam Banner -->
+    <section id="resumeBanner" class="banner hidden">
+      <div>
+        <strong>Unfinished Session Found</strong>
+        <p id="resumeInfoText">Continue your saved exam right where you left off.</p>
+      </div>
+      <div class="banner-actions">
+        <button class="btn btn-primary btn-sm" id="resumeExamBtn">Resume Exam</button>
+        <button class="btn btn-ghost btn-sm" id="discardSessionBtn">Discard</button>
+      </div>
+    </section>
+
+    <!-- Student & Configuration Panel -->
+    <section class="card config-card">
+      <div class="config-header">
+        <h2>Exam Setup &amp; Filters</h2>
+        <span class="badge badge-info" id="totalBankBadge">48 Questions Loaded</span>
+      </div>
+
+      <div class="config-grid">
+        <div class="field">
+          <label for="studentName">Student Name (Optional)</label>
+          <input type="text" id="studentName" placeholder="e.g., Abebe Kebede" maxlength="40" />
+        </div>
+
+        <div class="field">
+          <label for="studyMode">Study Mode</label>
+          <select id="studyMode">
+            <option value="strict">Strict Exam (Focus Monitor, Locked Formulas)</option>
+            <option value="practice">Guided Practice (Instant Feedback)</option>
+            <option value="flash">Flash Review (Self-Paced, Reveal Solutions)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="timerPreset">Timer Duration</label>
+          <select id="timerPreset">
+            <option value="10">10 Minutes</option>
+            <option value="15" selected>15 Minutes</option>
+            <option value="30">30 Minutes</option>
+            <option value="60">60 Minutes</option>
+            <option value="0">Untimed</option>
+            <option value="custom">Custom Minutes...</option>
+          </select>
+        </div>
+
+        <div class="field hidden" id="customTimerWrap">
+          <label for="customMinutes">Custom Minutes</label>
+          <input type="number" id="customMinutes" min="1" max="240" value="20" />
+        </div>
+
+        <div class="field">
+          <label for="questionCount">Question Count</label>
+          <select id="questionCount">
+            <option value="5">5 Questions</option>
+            <option value="10">10 Questions</option>
+            <option value="all" selected>All Matching</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="difficultyFilter">Difficulty</label>
+          <select id="difficultyFilter">
+            <option value="all" selected>All Levels</option>
+            <option value="Easy">Easy</option>
+            <option value="Medium">Medium</option>
+            <option value="Hard">Hard</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="yearFilter">Exam Year</label>
+          <select id="yearFilter">
+            <option value="all" selected>All Years (2015–2018)</option>
+            <option value="2015">2015</option>
+            <option value="2016">2016</option>
+            <option value="2017">2017</option>
+            <option value="2018">2018</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <label class="checkbox-label">
+          <input type="checkbox" id="shuffleQuestions" checked />
+          Shuffle Questions
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="shuffleChoices" checked />
+          Shuffle Answer Choices
+        </label>
+      </div>
+    </section>
+
+    <!-- Subject Cards -->
+    <section>
+      <div class="section-head">
+        <h2>Select a Subject</h2>
+        <div class="special-modes">
+          <button class="btn btn-primary" id="startMockBtn">Full Mock Exam (All 4)</button>
+          <button class="btn btn-warning" id="startMistakeBankBtn">
+            Mistake Bank (<span id="mistakeCountBadge">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <div class="subject-grid" id="subjectGrid">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- Recent Attempt History -->
+    <section class="card history-card">
+      <div class="section-head">
+        <h2>Attempt History</h2>
+        <button class="btn btn-ghost btn-sm" id="clearHistoryBtn">Clear History</button>
+      </div>
+      <div id="historyList" class="history-list">
+        <p class="muted">No completed exams yet. Pick a subject above to start practicing.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== EXAM VIEW ==================== -->
+  <section id="examView" class="hidden">
+    <!-- Sticky Exam Header -->
+    <div class="exam-bar">
+      <div class="exam-bar-left">
+        <span class="pill" id="examSubjectPill">Biology</span>
+        <span class="pill pill-muted" id="examModePill">Strict Exam</span>
+        <span class="pill pill-danger hidden" id="focusWarnPill">Tab Switches: 0</span>
+      </div>
+
+      <div class="exam-timer-box" id="timerBox">
+        <span class="timer-label">Time Left</span>
+        <strong id="timerDisplay">15:00</strong>
+        <button class="icon-btn btn-xs" id="soundToggleBtn" title="Mute/Unmute Timer Alerts">🔔</button>
+        <button class="icon-btn btn-xs" id="pauseExamBtn" title="Pause Exam">⏸</button>
+      </div>
+
+      <div class="exam-tools">
+        <button class="btn btn-outline btn-sm" id="openCalcBtn" title="Shortcut: C">Calc</button>
+        <button class="btn btn-outline btn-sm" id="openScratchBtn" title="Shortcut: N">Notes</button>
+        <button class="btn btn-outline btn-sm" id="openFormulaBtn">Formulas</button>
+        <button class="btn btn-danger btn-sm" id="submitExamBtn">Submit</button>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="progress-track">
+      <div class="progress-fill" id="examProgressFill"></div>
+    </div>
+
+    <div class="container exam-layout">
+      <!-- Question Panel -->
+      <article class="card question-card">
+        <div class="question-meta">
+          <div>
+            <span class="q-counter" id="qCounter">Question 1 of 12</span>
+            <span class="badge" id="qTopicBadge">Cell Biology</span>
+            <span class="badge badge-muted" id="qDiffBadge">Medium</span>
+            <span class="badge badge-muted" id="qYearBadge">2017</span>
+          </div>
+          <div class="q-meta-right">
+            <span class="q-timer" id="qTimeSpent" title="Time spent on this question">00:00</span>
+            <button class="btn btn-outline btn-sm" id="flagBtn" title="Flag question (Shortcut: F)">
+              ☆ Flag
+            </button>
+          </div>
+        </div>
+
+        <h3 class="question-text" id="questionText">Loading question...</h3>
+        <p class="hint-text">Tip: Right-click any option (or tap ✕) to eliminate it. Shortcuts: 1–4 / A–D, ←/→, F, C, N.</p>
+
+        <div class="options-list" id="optionsList">
+          <!-- Options rendered dynamically -->
+        </div>
+
+        <!-- Flash Review Reveal Button -->
+        <div id="flashControls" class="flash-controls hidden">
+          <button class="btn btn-primary btn-sm" id="revealFlashBtn">Show Answer &amp; Explanation</button>
+        </div>
+
+        <!-- Instant Feedback / Explanation Box -->
+        <div id="instantFeedback" class="feedback-box hidden">
+          <div class="feedback-head" id="feedbackTitle">Explanation</div>
+          <p id="feedbackBody"></p>
+          <small class="ref-tag" id="feedbackRef"></small>
+        </div>
+
+        <div class="question-nav-footer">
+          <button class="btn btn-outline" id="prevQBtn">← Previous</button>
+          <button class="btn btn-ghost btn-sm mobile-nav-toggle" id="toggleNavDrawerBtn">
+            Navigator
+          </button>
+          <button class="btn btn-primary" id="nextQBtn">Next →</button>
+        </div>
+      </article>
+
+      <!-- Question Navigator Sidebar -->
+      <aside class="card nav-sidebar" id="navSidebar">
+        <div class="nav-sidebar-head">
+          <h3>Question Navigator</h3>
+          <button class="icon-btn mobile-only" id="closeNavDrawerBtn">✕</button>
+        </div>
+
+        <div class="nav-filters">
+          <button class="chip active" data-nav-filter="all">All</button>
+          <button class="chip" data-nav-filter="unanswered">Unanswered</button>
+          <button class="chip" data-nav-filter="flagged">Flagged</button>
+        </div>
+
+        <div class="nav-grid" id="navGrid"></div>
+
+        <div class="nav-legend">
+          <span><i class="dot dot-current"></i>Current</span>
+          <span><i class="dot dot-answered"></i>Answered</span>
+          <span><i class="dot dot-flagged"></i>Flagged</span>
+          <span><i class="dot dot-empty"></i>Unanswered</span>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="modal-card text-center">
+        <h2>Exam Paused</h2>
+        <p class="muted">The timer is paused and questions are hidden.</p>
+        <button class="btn btn-primary" id="resumeFromPauseBtn">Resume Exam</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== RESULTS VIEW ==================== -->
+  <main id="resultsView" class="container hidden">
+    <section class="card result-hero">
+      <div class="score-ring-wrap">
+        <svg class="score-ring" viewBox="0 0 120 120">
+          <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+          <circle class="ring-progress" id="scoreRingCircle" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div class="score-ring-text">
+          <strong id="resultPercent">0%</strong>
+          <span id="resultGrade">A</span>
+        </div>
+      </div>
+
+      <div class="result-summary">
+        <h2 id="resultHeadline">Exam Completed!</h2>
+        <p class="muted" id="resultMeta"></p>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-label">Score</span>
+            <strong id="statScore">0 / 0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Time Used</span>
+            <strong id="statTime">0m 0s</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Avg / Question</span>
+            <strong id="statAvgTime">0s</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Focus Report</span>
+            <strong id="statFocus">Clean</strong>
+          </div>
+        </div>
+
+        <div class="result-actions no-print">
+          <button class="btn btn-primary" id="copySummaryBtn">Copy Summary (Telegram)</button>
+          <button class="btn btn-outline" id="printReportBtn">Print / Save PDF</button>
+          <button class="btn btn-outline" id="retakeWrongBtn">Retry Incorrect</button>
+          <button class="btn btn-ghost" id="backToDashBtn">Dashboard</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Analytics Grid -->
+    <div class="analytics-grid">
+      <section class="card">
+        <h3>Topic-by-Topic Breakdown</h3>
+        <div id="topicBreakdown" class="topic-list"></div>
+      </section>
+
+      <section class="card">
+        <h3>Speed vs. Accuracy Insight</h3>
+        <div id="speedInsight" class="insight-box"></div>
+      </section>
+    </div>
+
+    <!-- Solution Review -->
+    <section class="card">
+      <div class="section-head">
+        <h2>Detailed Solution Review</h2>
+        <div class="nav-filters no-print" id="reviewFilters">
+          <button class="chip active" data-review="all">All</button>
+          <button class="chip" data-review="incorrect">Incorrect</button>
+          <button class="chip" data-review="correct">Correct</button>
+          <button class="chip" data-review="flagged">Flagged</button>
+        </div>
+      </div>
+      <div id="reviewList" class="review-list"></div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Scientific Calculator Modal -->
+  <div id="calcModal" class="overlay hidden no-print">
+    <div class="modal-card calc-card">
+      <div class="modal-head">
+        <h3>Scientific Calculator</h3>
+        <button class="icon-btn" data-close-modal="calcModal">✕</button>
+      </div>
+      <input type="text" id="calcDisplay" class="calc-display" readonly value="0" />
+      <div class="calc-grid" id="calcButtons">
+        <button data-val="sin(">sin</button>
+        <button data-val="cos(">cos</button>
+        <button data-val="tan(">tan</button>
+        <button data-val="log(">log</button>
+        <button data-val="ln(">ln</button>
+
+        <button data-val="sqrt(">√</button>
+        <button data-val="^">xʸ</button>
+        <button data-val="pi">π</button>
+        <button data-val="(">(</button>
+        <button data-val=")">)</button>
+
+        <button data-val="7">7</button>
+        <button data-val="8">8</button>
+        <button data-val="9">9</button>
+        <button data-val="/" class="op">÷</button>
+        <button data-action="back" class="op">⌫</button>
+
+        <button data-val="4">4</button>
+        <button data-val="5">5</button>
+        <button data-val="6">6</button>
+        <button data-val="*" class="op">×</button>
+        <button data-action="clear" class="op">C</button>
+
+        <button data-val="1">1</button>
+        <button data-val="2">2</button>
+        <button data-val="3">3</button>
+        <button data-val="-" class="op">−</button>
+        <button data-action="eval" class="eq" style="grid-row: span 2;">=</button>
+
+        <button data-val="0" style="grid-column: span 2;">0</button>
+        <button data-val=".">.</button>
+        <button data-val="+" class="op">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scratchpad Modal -->
+  <div id="scratchModal" class="overlay hidden no-print">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Exam Scratchpad</h3>
+        <button class="icon-btn" data-close-modal="scratchModal">✕</button>
+      </div>
+      <textarea id="scratchpadArea" rows="10" placeholder="Write rough calculations, formulas, or reminders here..."></textarea>
+      <div class="modal-foot">
+        <button class="btn btn-ghost btn-sm" id="clearScratchBtn">Clear Notes</button>
+        <button class="btn btn-primary btn-sm" data-close-modal="scratchModal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Reference Sheet Modal -->
+  <div id="formulaModal" class="overlay hidden no-print">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>Quick Reference Sheet</h3>
+        <button class="icon-btn" data-close-modal="formulaModal">✕</button>
+      </div>
+      <div class="ref-grid">
+        <div class="ref-block">
+          <h4>Mathematics</h4>
+          <ul>
+            <li>Quadratic: x = (-b ± √(b² − 4ac)) / 2a</li>
+            <li>AP Sum: Sₙ = (n/2)(2a₁ + (n−1)d)</li>
+            <li>Derivative: d/dx(xⁿ) = n·xⁿ⁻¹</li>
+            <li>Distance: d = √((x₂−x₁)² + (y₂−y₁)²)</li>
+          </ul>
+        </div>
+        <div class="ref-block">
+          <h4>Physics</h4>
+          <ul>
+            <li>Kinematics: s = ut + ½at², v² = u² + 2as</li>
+            <li>Force &amp; Energy: F = ma, KE = ½mv², PE = mgh</li>
+            <li>Electricity: V = IR, P = I²R, 1/Rₚ = 1/R₁ + 1/R₂</li>
+            <li>Waves: v = fλ, g ≈ 9.8 or 10 m/s²</li>
+          </ul>
+        </div>
+        <div class="ref-block">
+          <h4>Chemistry</h4>
+          <ul>
+            <li>Moles: n = m / M, Molarity: M = n / V(L)</li>
+            <li>Ideal Gas: PV = nRT, Boyle's: P₁V₁ = P₂V₂</li>
+            <li>pH = −log[H⁺], Avogadro: Nₐ = 6.022 × 10²³</li>
+            <li>GALVANIC: Oxidation at Anode, Reduction at Cathode</li>
+          </ul>
+        </div>
+        <div class="ref-block">
+          <h4>Biology</h4>
+          <ul>
+            <li>Photosynthesis: 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂</li>
+            <li>Krebs Cycle: Mitochondrial Matrix; Calvin: Stroma</li>
+            <li>Start Codon: AUG (Methionine)</li>
+            <li>Monohybrid Heterozygote Ratio: 3:1 Phenotypic</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Question Bank Manager Modal -->
+  <div id="bankModal" class="overlay hidden no-print">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>Question Bank Manager</h3>
+        <button class="icon-btn" data-close-modal="bankModal">✕</button>
+      </div>
+
+      <form id="addQuestionForm" class="bank-form">
+        <div class="config-grid">
+          <div class="field">
+            <label for="newSubject">Subject</label>
+            <select id="newSubject" required>
+              <option value="Biology">Biology</option>
+              <option value="Mathematics">Mathematics</option>
+              <option value="Physics">Physics</option>
+              <option value="Chemistry">Chemistry</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="newTopic">Topic</label>
+            <input type="text" id="newTopic" placeholder="e.g., Genetics" required />
+          </div>
+          <div class="field">
+            <label for="newDifficulty">Difficulty</label>
+            <select id="newDifficulty">
+              <option value="Easy">Easy</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="newYear">Year</label>
+            <input type="number" id="newYear" value="2018" min="2000" max="2030" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="newQuestionText">Question Text</label>
+          <textarea id="newQuestionText" rows="2" required placeholder="Enter the question..."></textarea>
+        </div>
+
+        <div class="config-grid">
+          <div class="field"><label>Option A</label><input type="text" id="opt0" required /></div>
+          <div class="field"><label>Option B</label><input type="text" id="opt1" required /></div>
+          <div class="field"><label>Option C</label><input type="text" id="opt2" required /></div>
+          <div class="field"><label>Option D</label><input type="text" id="opt3" required /></div>
+        </div>
+
+        <div class="config-grid">
+          <div class="field">
+            <label for="newCorrect">Correct Option</label>
+            <select id="newCorrect">
+              <option value="0">Option A</option>
+              <option value="1">Option B</option>
+              <option value="2">Option C</option>
+              <option value="3">Option D</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="newRef">Textbook Reference</label>
+            <input type="text" id="newRef" placeholder="e.g., Grade 12 Bio, Unit 3, p. 84" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="newExplanation">Detailed Explanation</label>
+          <textarea id="newExplanation" rows="2" required placeholder="Explain why the answer is correct..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Add Question to Bank</button>
+      </form>
+
+      <hr class="divider" />
+
+      <div class="bank-io">
+        <button class="btn btn-outline btn-sm" id="exportBankBtn">Export JSON</button>
+        <label class="btn btn-outline btn-sm file-btn">
+          Import JSON <input type="file" id="importBankInput" accept=".json" hidden />
+        </label>
+        <button class="btn btn-danger btn-sm" id="resetBankBtn">Reset to Default 48</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
